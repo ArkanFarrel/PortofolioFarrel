@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import type { Locale } from "@/i18n/config";
@@ -20,6 +21,24 @@ export function ProjectCard({ project, lang, dict, href }: ProjectCardProps) {
   const roleLabel = project.role ? project.role[lang] : dict.common.contentPending;
   const yearLabel = project.year ?? dict.common.contentPending;
 
+  const media = project.cover ? (
+    <div className="relative aspect-[16/10] overflow-hidden rounded-sm border border-border bg-surface">
+      <Image
+        src={project.cover.src}
+        alt={project.cover.alt[lang]}
+        width={project.cover.width}
+        height={project.cover.height}
+        className="h-full w-full object-cover object-top transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/project:scale-[1.02] motion-reduce:group-hover/project:scale-100"
+      />
+    </div>
+  ) : (
+    <ProjectVisual
+      slug={project.slug}
+      title={project.name}
+      label={project.placeholder ? dict.common.contentPending : undefined}
+    />
+  );
+
   return (
     <article className="group/project border-t border-border py-10 transition-colors duration-200 hover:border-foreground/35 md:py-14">
       <EditorialGrid className="items-center">
@@ -30,18 +49,10 @@ export function ProjectCard({ project, lang, dict, href }: ProjectCardProps) {
               aria-label={`${dict.common.viewDetails}: ${project.name}`}
               className="block rounded-sm focus-visible:outline-2"
             >
-              <ProjectVisual
-                slug={project.slug}
-                title={project.name}
-                label={project.placeholder ? dict.common.contentPending : undefined}
-              />
+              {media}
             </Link>
           ) : (
-            <ProjectVisual
-              slug={project.slug}
-              title={project.name}
-              label={project.placeholder ? dict.common.contentPending : undefined}
-            />
+            media
           )}
         </div>
 
