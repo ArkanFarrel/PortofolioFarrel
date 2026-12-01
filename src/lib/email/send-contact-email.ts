@@ -50,14 +50,62 @@ export interface SendEmailResult {
   error?: string;
 }
 
+export function stripOuterQuotes(value: string): string {
+  const trimmed = value.trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+export function normalizeFromAddress(raw: string): string {
+  const cleaned = stripOuterQuotes(raw);
+  const match = cleaned.match(/^(.+?)\s*<([^<>]+)>$/);
+  if (!match) {
+    return cleaned;
+  }
+
+  const rawDisplayName = match[1].trim();
+  const emailAddress = match[2].trim();
+  if (!rawDisplayName) {
+    return emailAddress;
+  }
+
+  const alreadyQuoted =
+    rawDisplayName.length >= 2 &&
+    rawDisplayName.startsWith('"') &&
+    rawDisplayName.endsWith('"');
+
+  if (alreadyQuoted) {
+    return `${rawDisplayName} <${emailAddress}>`;
+  }
+
+  if (/[.,:;()[\]@\\"]/.test(rawDisplayName)) {
+    const escaped = rawDisplayName.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+    return `"${escaped}" <${emailAddress}>`;
+  }
+
+  return `${rawDisplayName} <${emailAddress}>`;
+}
+
 export async function sendContactEmail(
   data: ContactFormValues,
 ): Promise<SendEmailResult> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const toEmail = process.env.CONTACT_TO_EMAIL?.trim();
-  const fromEmail = process.env.CONTACT_FROM_EMAIL?.trim();
+  const apiKey = stripOuterQuotes(process.env.RESEND_API_KEY ?? "");
+  const toEmail = stripOuterQuotes(process.env.CONTACT_TO_EMAIL ?? "");
+  const rawFromEmail = process.env.CONTACT_FROM_EMAIL ?? "";
+  const fromEmail = normalizeFromAddress(rawFromEmail);
 
-  if (!apiKey || !toEmail || !fromEmail) {
+  const missingVars: string[] = [];
+  if (!apiKey) missingVars.push("RESEND_API_KEY");
+  if (!toEmail) missingVars.push("CONTACT_TO_EMAIL");
+  if (!fromEmail) missingVars.push("CONTACT_FROM_EMAIL");
+
+  if (missingVars.length > 0) {
     if (process.env.NODE_ENV !== "production" || process.env.CONTACT_ALLOW_FALLBACK === "true") {
       console.info(
         "[contact] Resend environment variables not configured; accepted message in local fallback mode.",
@@ -65,6 +113,10 @@ export async function sendContactEmail(
       return { ok: true, mode: "dev-fallback" };
     }
 
+    console.error(
+      "[contact] Missing required email environment variables:",
+      missingVars.join(", "),
+    );
     return {
       ok: false,
       mode: "resend",
@@ -75,23 +127,39 @@ export async function sendContactEmail(
   const resend = new Resend(apiKey);
   const { text, html } = buildContactEmailBodies(data);
 
-  const response = await resend.emails.send({
-    from: fromEmail,
-    to: toEmail,
-    replyTo: data.email,
-    subject: `[FARREL.DEV] ${data.subject}`,
-    text,
-    html,
-  });
+  try {
+    const response = await resend.emails.send({
+      from: fromEmail,
+      to: toEmail,
+      replyTo: data.email,
+      subject: `[FARREL.DEV] ${data.subject}`,
+      text,
+      html,
+    });
 
-  if (response.error) {
-    console.error("[contact] Resend delivery failed:", response.error.name);
+    if (response.error) {
+      console.error("[contact] Resend delivery failed:", {
+        name: response.error.name,
+        statusCode: response.error.statusCode,
+        message: response.error.message,
+      });
+      return {
+        ok: false,
+        mode: "resend",
+        error: "delivery_failed",
+      };
+    }
+
+    return { ok: true, mode: "resend" };
+  } catch (error) {
+    console.error(
+      "[contact] Resend request threw an unexpected error:",
+      error instanceof Error ? error.message : String(error),
+    );
     return {
       ok: false,
       mode: "resend",
       error: "delivery_failed",
     };
   }
-
-  return { ok: true, mode: "resend" };
 }
