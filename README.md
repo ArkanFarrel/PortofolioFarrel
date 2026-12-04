@@ -2,17 +2,6 @@
 
 Editorial minimalist personal developer portfolio built with Next.js App Router, TypeScript, Tailwind CSS v4, Motion, and Lenis.
 
-## Current Status
-
-- Planning & Documentation: Complete (see `docs/`)
-- Phase 1 (Project Foundation): Complete and verified (2026-12-01)
-- Phase 2 (Design System & UI Foundation): Complete and verified (2026-12-01)
-- Phase 3 (Main Website Development): Complete and verified (2026-12-01)
-- Phase 4 (Advanced Animation & Interaction): Complete and verified (2026-12-01)
-- Phase 5 (Project Detail & Case Studies): Complete and verified (2026-12-01)
-- Phase 6 (Contact Form & Integration): Complete and verified (2026-12-01)
-- Phase 7 (Quality Assurance & Optimization): Complete and verified (2026-12-01)
-- Phase 8 (Deployment & Launch): Next
 
 ## Tech Stack
 
